@@ -26,10 +26,15 @@
 
 #define NUM_BTNS 3
 
+/* oversampling ratio for encoder debounce */
+#define OSRATIO 5
+
 volatile uint32_t systick_cnt;
+uint32_t oscnt, systick_reload;
 debounce_state dbs[NUM_BTNS];
 int8_t *enc_val;
 
+/* nicknames for inputs */
 enum btn
 {
 	ENC_E,
@@ -37,6 +42,7 @@ enum btn
 	ENC_B,
 };
 
+/* GPIOC pins for encoder input */
 const uint8_t btn_pin[NUM_BTNS] = 
 {
 	4,		// PC4 = button
@@ -44,11 +50,12 @@ const uint8_t btn_pin[NUM_BTNS] =
 	6,		// PC6 = phase b
 };
 
+/* cycles of debounce @ systick * OSRATIO rate */
 const uint8_t btn_dly[NUM_BTNS] = 
 {
-	10,		// button has 10ms
-	5,		// phases have 5ms
-	5,
+	10,
+	2,
+	2,
 };
 
 /*
@@ -82,11 +89,13 @@ void systick_init(int8_t *enc_val_ptr)
 	NVIC_EnableIRQ(SysTick_IRQn);
 	
 	/* Set the tick interval to 1ms for normal op */
-	SysTick->CMP = (FUNCONF_SYSTEM_CORE_CLOCK/1000)-1;
+	systick_reload = (FUNCONF_SYSTEM_CORE_CLOCK/(1000*OSRATIO))-1;
+	SysTick->CMP = systick_reload;
 	
 	/* Start at zero */
 	SysTick->CNT = 0;
 	systick_cnt = 0;
+	oscnt = 0;
 	
 	/* Enable SysTick counter, IRQ, HCLK/1 */
 	SysTick->CTLR = SYSTICK_CTLR_STE | SYSTICK_CTLR_STIE |
@@ -99,7 +108,7 @@ void systick_init(int8_t *enc_val_ptr)
 void SysTick_Restart(void)
 {
 	/* push the IRQ out ahead of now */
-	SysTick->CMP = SysTick->CNT + (FUNCONF_SYSTEM_CORE_CLOCK/1000)-1;
+	SysTick->CMP = SysTick->CNT + systick_reload;
 	
 	/* clear IRQ */
 	SysTick->SR = 0;
@@ -165,13 +174,18 @@ void SysTick_Handler(void)
 	// as a warning, if more than this length of time
 	// passes before triggering, you may miss your
 	// interrupt.
-	SysTick->CMP += (FUNCONF_SYSTEM_CORE_CLOCK/1000);
+	SysTick->CMP += systick_reload;
 
 	/* clear IRQ */
 	SysTick->SR = 0;
 
-	/* update counter */
-	systick_cnt++;
+	/* update counter with oversampling */
+	oscnt++;
+	if(oscnt == OSRATIO)
+	{
+		oscnt = 0;
+		systick_cnt++;
+	}
 	
 	/* update button debounce */
 	for(int i=0;i<NUM_BTNS;i++)

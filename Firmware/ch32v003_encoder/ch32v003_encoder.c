@@ -116,5 +116,7 @@ int main()
     while (1)
 	{
 		i2c_registers[3] = SysTick_button_state(ENC_E);
+		printf("btn = %d\n\r", i2c_registers[3]);
+		//Delay_Ms(100);
 	}
 }
