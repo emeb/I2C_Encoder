@@ -10,7 +10,7 @@ This is an I2C peripheral based on a CH32V003 low-cost RISC-V MCU that will repo
 
 ## Hardware
 
-A Kicad design with schematic and layout is provided in the [Hardware](hardware) directory.
+A Kicad design with schematic and layout is provided in the [Hardware](Hardware) directory.
 
 ## Firmware
 
