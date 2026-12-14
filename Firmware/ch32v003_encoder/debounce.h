@@ -47,7 +47,7 @@ void debounce(debounce_state *dbs, uint32_t in)
 		if((dbs->pipe & dbs->mask) == dbs->mask)
 			dbs->state = 1;
 	}
-
+	
 	/* detect rising edge (button pushed) */
 	if(dbs->prev_state == 0 && dbs->state == 1)
 		dbs->re = 1;

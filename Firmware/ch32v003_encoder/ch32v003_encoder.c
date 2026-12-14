@@ -55,8 +55,10 @@ void onWrite(uint8_t reg, uint8_t length)
  */
 void onRead(uint8_t reg)
 {
-	/* reset the encoder value */
-	if(reg == 4)
+	/* reset the button and  encoder values when read */
+	if(reg == 3)
+		i2c_registers[3] = 0;
+	else if(reg == 4)
 		i2c_registers[4] = 0;
 }
 
@@ -78,7 +80,7 @@ int main()
 	printf("\n\n");
 	
 	/* init systick */
-	systick_init((int8_t *)&i2c_registers[4]);
+	systick_init((int8_t *)&i2c_registers[3]);
 	printf("initialized systick IRQ\n\r");
 	
 	/* assemble the I2C addr from inputs with pullup */
@@ -115,8 +117,5 @@ int main()
 	printf("Looping...\n\r");
     while (1)
 	{
-		i2c_registers[3] = SysTick_button_state(ENC_E);
-		printf("btn = %d\n\r", i2c_registers[3]);
-		//Delay_Ms(100);
 	}
 }

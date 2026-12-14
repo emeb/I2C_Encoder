@@ -26,13 +26,19 @@
 
 #define NUM_BTNS 3
 
-/* oversampling ratio for encoder debounce */
-#define OSRATIO 5
-
 volatile uint32_t systick_cnt;
-uint32_t oscnt, systick_reload;
+uint32_t systick_reload;
 debounce_state dbs[NUM_BTNS];
-int8_t *enc_val;
+int8_t *enc_val, *btn_val, enc_state;
+
+/* state names */
+enum states
+{
+	STATE_A,
+	STATE_B,
+	STATE_C,
+	STATE_D,
+};
 
 /* nicknames for inputs */
 enum btn
@@ -50,23 +56,29 @@ const uint8_t btn_pin[NUM_BTNS] =
 	6,		// PC6 = phase b
 };
 
-/* cycles of debounce @ systick * OSRATIO rate */
+/* cycles of debounce @ systick */
 const uint8_t btn_dly[NUM_BTNS] = 
 {
 	10,
-	2,
-	2,
+	1,		// 1 = no debounce		
+	1,
 };
 
 /*
  * Start up the SysTick IRQ and init button debounce
  */
-void systick_init(int8_t *enc_val_ptr)
+void systick_init(int8_t *reg_ptr)
 {
 	uint32_t temp;
 	
-	enc_val = enc_val_ptr;
-
+	/* save button value pointer */
+	btn_val = reg_ptr++;
+	
+	/* init the encoder tracking */
+	enc_val = reg_ptr;
+	*enc_val = 0;
+	enc_state = STATE_A;
+	
 	/* turn on ports */
 	RCC->APB2PCENR |= RCC_APB2Periph_GPIOC;
 
@@ -89,13 +101,12 @@ void systick_init(int8_t *enc_val_ptr)
 	NVIC_EnableIRQ(SysTick_IRQn);
 	
 	/* Set the tick interval to 1ms for normal op */
-	systick_reload = (FUNCONF_SYSTEM_CORE_CLOCK/(1000*OSRATIO))-1;
+	systick_reload = (FUNCONF_SYSTEM_CORE_CLOCK/(1000))-1;
 	SysTick->CMP = systick_reload;
 	
-	/* Start at zero */
+	/* Start systick at zero */
 	SysTick->CNT = 0;
 	systick_cnt = 0;
-	oscnt = 0;
 	
 	/* Enable SysTick counter, IRQ, HCLK/1 */
 	SysTick->CTLR = SYSTICK_CTLR_STE | SYSTICK_CTLR_STIE |
@@ -179,48 +190,63 @@ void SysTick_Handler(void)
 	/* clear IRQ */
 	SysTick->SR = 0;
 
-	/* update counter with oversampling */
-	oscnt++;
-	if(oscnt == OSRATIO)
-	{
-		oscnt = 0;
-		systick_cnt++;
-	}
+	/* update counter */
+	systick_cnt++;
 	
-	/* update button debounce */
+	/* update debounce */
 	for(int i=0;i<NUM_BTNS;i++)
 		debounce(&dbs[i], (~GPIOC->INDR >> btn_pin[i])&1);
 	
+	/* update button register */
+	*btn_val = (*btn_val & 0x6) | (dbs[0].state & 1) |
+				(dbs[0].re << 1) | (dbs[0].fe << 2);
+	
 	/* decode encoder phases */
 	int8_t enc_del = 0;
-#if 0	
-	/* equivalent to linux "half-step" method (2 transitions/step) */
-    if(dbs[ENC_B].re)
+	
+	/* state machine approach */
+	switch(enc_state)
 	{
-        if(dbs[ENC_A].state == 1)
-            enc_del++;
-        else
-            enc_del--;
-    }
-    else if(dbs[ENC_B].fe)
-    {
-        if(dbs[ENC_A].state == 0)
-            enc_del++;
-        else
-            enc_del--;
-    }
-#else
-	/* full step (4 transitions/step) */
-    if(dbs[ENC_B].re)
-	{
-        if(dbs[ENC_A].state == 1)
-            enc_del++;
-        else
-            enc_del--;
-    }
-#endif
+		case STATE_A:	// both high
+			if(dbs[ENC_B].fe && dbs[ENC_A].state)
+				enc_state = STATE_D;
+			else if(dbs[ENC_A].fe && dbs[ENC_B].state)
+			{
+				enc_del++;
+				enc_state = STATE_B;
+			}
+			break;
+		
+		case STATE_B:	// A low, B high
+			if(dbs[ENC_B].fe && !dbs[ENC_A].state)
+				enc_state = STATE_C;
+			else if(dbs[ENC_A].re && dbs[ENC_B].state)
+			{
+				enc_del--;
+				enc_state = STATE_A;
+			}
+			break;
+		
+		case STATE_C:	// both low
+			if(dbs[ENC_B].re && !dbs[ENC_A].state)
+				enc_state = STATE_B;
+			else if(dbs[ENC_A].re && !dbs[ENC_B].state)
+				enc_state = STATE_D;
+			break;
+		
+		case STATE_D:	// A high, B low
+			if(dbs[ENC_B].re && dbs[ENC_A].state)
+				enc_state = STATE_A;
+			else if(dbs[ENC_A].fe && !dbs[ENC_B].state)
+				enc_state = STATE_C;
+			break;
+		
+		default:
+			enc_state = STATE_A;
+			break;
+	}
 
-	/* update encoder count */
+	/* update encoder register */
 	*enc_val += enc_del;
 
 }
