@@ -28,12 +28,13 @@ Communication with the device takes place using ordinary I2C protocol of at leas
 
 The register mapping is as follows:
 
-| Address | Name    | Function                                                                                                         |
-| ------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
-| 0       | Red     | Red LED value (0-255)                                                                                            |
-| 1       | Green   | Green LED value (0-255)                                                                                          |
-| 2       | Blue    | Blue LED value (0-255)                                                                                           |
-| 3       | Button  | Button result (bit 0 = current state, bit 1 = rising edge since last read, bit 2 = falling edge since last read) |
-| 4       | Encoder | Encoder clicks since last read (-128 - 127)                                                                      |
+| Address | Name    | Function                                                                                                          |
+| ------- | ------- | ----------------------------------------------------------------------------------------------------------------- |
+| 0       | Red     | Red LED value (0-255)                                                                                             |
+| 1       | Green   | Green LED value (0-255)                                                                                           |
+| 2       | Blue    | Blue LED value (0-255)                                                                                            |
+| 3       | Button  | Button result (bit 0 = current state, bit 1 = rising edge since last read, bit 2 = falling edge since last read)  |
+| 4       | Encoder | Encoder clicks since last read (-128 - 127)                                                                       |
+| 5       | Type    | Encoder control<br/>    bits 1:0 = type : 0=full step, 1= half step, 2 = quarter step<br/>    bit 2 = 0=CW, 1=CCW |
 
 
